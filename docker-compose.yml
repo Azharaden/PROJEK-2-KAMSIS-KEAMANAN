@@ -1,0 +1,99 @@
+# ============================================================
+# Docker Compose — Keamanan Aplikasi Web
+# 3 Container Architecture:
+#   1. azhar-client-101032300061 (Nginx + Frontend) — IP: 172.31.0.10
+#   2. azhar-server-101032300061 (Flask + MySQL)    — IP: 172.31.0.20
+#   3. azhar-adminer-101032300061 (Database UI)     - http://localhost:8080
+#
+# Nama: Muhammad Azhar Ismail
+# NIM: 101032300061
+# ============================================================
+
+services:
+  # -----------------------------------------------
+  # CONTAINER 1: CLIENT (Nginx + Frontend)
+  # Berfungsi sebagai:
+  # - HTTPS termination (SSL/TLS)
+  # - Reverse Proxy ke Flask Server
+  # - Static file server (HTML/CSS/JS)
+  # - Security headers injection
+  # - Rate limiting (DoS Protection)
+  # -----------------------------------------------
+  azhar-client-101032300061:
+    container_name: azhar-client-101032300061
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+    ports:
+      - "443:443"    # HTTPS
+      - "80:80"      # HTTP (redirect ke HTTPS)
+    networks:
+      azhar-network-101032300061:
+        ipv4_address: 172.31.0.10
+    depends_on:
+      - azhar-server-101032300061
+    restart: unless-stopped
+
+  # -----------------------------------------------
+  # CONTAINER 2: SERVER (Flask + MySQL)
+  # Berfungsi sebagai:
+  # - Web Server (Flask REST API)
+  # - Database Server (MySQL)
+  # - Authentication handler
+  # - Security middleware
+  # -----------------------------------------------
+  azhar-server-101032300061:
+    container_name: azhar-server-101032300061
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    networks:
+      azhar-network-101032300061:
+        ipv4_address: 172.31.0.20
+    environment:
+      - FLASK_SECRET_KEY=${FLASK_SECRET_KEY:-azhar-flask-secret-101032300061}
+      - DB_HOST=localhost
+      - DB_USER=azhar_user
+      - DB_PASSWORD=${DB_PASSWORD:-AzharSecure#2026!}
+      - DB_NAME=azhar_db_101032300061
+    volumes:
+      - mysql-data-azhar:/var/lib/mysql
+      - app-logs-azhar:/app/logs
+    restart: unless-stopped
+
+  # -----------------------------------------------
+  # DATABASE UI: Adminer
+  # Akses lokal: http://localhost:8080
+  # -----------------------------------------------
+  adminer:
+    image: adminer:latest
+    container_name: azhar-adminer-101032300061
+    ports:
+      - "8080:8080"
+    networks:
+      - azhar-network-101032300061
+    depends_on:
+      - azhar-server-101032300061
+    restart: unless-stopped
+
+# -----------------------------------------------
+# NETWORK: Custom bridge network dengan IP statis
+# Memastikan container utama memiliki IP berbeda
+# -----------------------------------------------
+networks:
+  azhar-network-101032300061:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.31.0.0/16
+          gateway: 172.31.0.1
+
+# -----------------------------------------------
+# VOLUMES: Persistent storage
+# Data MySQL dan logs tetap tersimpan meski container di-restart
+# -----------------------------------------------
+volumes:
+  mysql-data-azhar:
+    name: azhar-mysql-data-101032300061
+  app-logs-azhar:
+    name: azhar-app-logs-101032300061
